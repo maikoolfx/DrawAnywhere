@@ -2,6 +2,7 @@ package com.shezik.drawanywhere.view.canvas
 
 import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,5 +51,15 @@ class PhysicalRulerControllerTest {
         controller.recenter()
         assertEquals(Offset(1000f, 550f), controller.state.value.center)
         assertEquals(0f, controller.state.value.rotationDegrees, 0f)
+    }
+
+    @Test
+    fun touchFrameTracksTheRulerSize() {
+        val controller = PhysicalRulerController(pixelsPerInch = 25.4f)
+        controller.initialize(width = 1000, height = 1000)
+
+        assertEquals(RulerFrame(350, 512, 650, 588), controller.touchFrame(1000, 1000, 1f))
+        assertTrue(controller.containsRulerPoint(650f, 550f, 1f))
+        assertFalse(controller.containsRulerPoint(500f, 590f, 1f))
     }
 }

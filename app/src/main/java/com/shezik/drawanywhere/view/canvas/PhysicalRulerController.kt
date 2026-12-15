@@ -16,16 +16,16 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 package com.shezik.drawanywhere.view.canvas
 
-import android.graphics.Path
-import android.graphics.Rect
-import android.graphics.Region
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.atan2
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 data class PhysicalRulerState(
@@ -38,6 +38,11 @@ data class PhysicalRulerState(
 )
 
 data class RulerTransform(val center: Offset, val rotationDegrees: Float)
+
+data class RulerFrame(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width: Int get() = right - left
+    val height: Int get() = bottom - top
+}
 
 internal fun transformRulerGesture(
     startCenter: Offset,
@@ -124,6 +129,37 @@ class PhysicalRulerController(
         )
     }
 
+    fun touchFrame(width: Int, height: Int, density: Float): RulerFrame {
+        if (width <= 0 || height <= 0) return RulerFrame(0, 0, 1, 1)
+
+        val halfLength = pixelsPerCm * LENGTH_CM / 2f
+        val halfHeight = TOUCH_HALF_HEIGHT_DP * density
+        val radians = Math.toRadians(_state.value.rotationDegrees.toDouble())
+        val cosAngle = cos(radians).toFloat()
+        val sinAngle = sin(radians).toFloat()
+        val extentX = abs(cosAngle) * halfLength + abs(sinAngle) * halfHeight
+        val extentY = abs(sinAngle) * halfLength + abs(cosAngle) * halfHeight
+        val center = _state.value.center
+        val left = floor(center.x - extentX).toInt().coerceIn(0, width - 1)
+        val top = floor(center.y - extentY).toInt().coerceIn(0, height - 1)
+        val right = ceil(center.x + extentX).toInt().coerceIn(left + 1, width)
+        val bottom = ceil(center.y + extentY).toInt().coerceIn(top + 1, height)
+        return RulerFrame(left, top, right, bottom)
+    }
+
+    fun containsRulerPoint(x: Float, y: Float, density: Float): Boolean {
+        val current = _state.value
+        val radians = Math.toRadians(current.rotationDegrees.toDouble())
+        val cosAngle = cos(radians).toFloat()
+        val sinAngle = sin(radians).toFloat()
+        val dx = x - current.center.x
+        val dy = y - current.center.y
+        val localX = dx * cosAngle + dy * sinAngle
+        val localY = -dx * sinAngle + dy * cosAngle
+        return abs(localX) <= pixelsPerCm * LENGTH_CM / 2f &&
+            abs(localY) <= TOUCH_HALF_HEIGHT_DP * density
+    }
+
     fun previewCalibrationFactor(factor: Float) {
         _state.value = _state.value.copy(
             calibrationFactor = factor.coerceIn(CALIBRATION_MIN, CALIBRATION_MAX),
@@ -136,77 +172,49 @@ class PhysicalRulerController(
         onCalibrationSaved(factor)
     }
 
-    fun handleTouchEvent(event: MotionEvent): Boolean {
+    fun handleTouchEvent(event: MotionEvent, windowX: Float = 0f, windowY: Float = 0f): Boolean {
         if (!_state.value.enabled) return false
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> beginSinglePointer(event, 0)
+            MotionEvent.ACTION_DOWN -> beginSinglePointer(event, 0, windowX, windowY)
             MotionEvent.ACTION_POINTER_DOWN -> {
-                if (event.pointerCount >= 2) beginTwoPointerGesture(event)
+                if (event.pointerCount >= 2) beginTwoPointerGesture(event, windowX, windowY)
             }
-            MotionEvent.ACTION_MOVE -> updateGesture(event)
-            MotionEvent.ACTION_POINTER_UP -> switchToRemainingPointer(event)
+            MotionEvent.ACTION_MOVE -> updateGesture(event, windowX, windowY)
+            MotionEvent.ACTION_POINTER_UP -> switchToRemainingPointer(event, windowX, windowY)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetGesture()
         }
         return true
     }
 
-    fun touchableRegion(width: Int, height: Int, density: Float): Region {
-        val current = _state.value
-        val halfLength = pixelsPerCm * LENGTH_CM / 2f
-        val halfHeight = TOUCH_HALF_HEIGHT_DP * density
-        val radians = Math.toRadians(current.rotationDegrees.toDouble())
-        val cosAngle = cos(radians).toFloat()
-        val sinAngle = sin(radians).toFloat()
-        val path = Path()
-        val corners = listOf(
-            -halfLength to -halfHeight,
-            halfLength to -halfHeight,
-            halfLength to halfHeight,
-            -halfLength to halfHeight,
-        ).map { (x, y) ->
-            Offset(
-                current.center.x + x * cosAngle - y * sinAngle,
-                current.center.y + x * sinAngle + y * cosAngle,
-            )
-        }
-        path.moveTo(corners.first().x, corners.first().y)
-        corners.drop(1).forEach { path.lineTo(it.x, it.y) }
-        path.close()
-
-        return Region().apply {
-            setPath(path, Region(Rect(0, 0, width, height)))
-        }
-    }
-
-    private fun beginSinglePointer(event: MotionEvent, index: Int) {
+    private fun beginSinglePointer(event: MotionEvent, index: Int, windowX: Float, windowY: Float) {
         firstPointerId = event.getPointerId(index)
         secondPointerId = -1
         startCenter = _state.value.center
         startRotationDegrees = _state.value.rotationDegrees
-        startPointer = Offset(event.getX(index), event.getY(index))
+        startPointer = point(event, index, windowX, windowY)
     }
 
-    private fun beginTwoPointerGesture(event: MotionEvent) {
+    private fun beginTwoPointerGesture(event: MotionEvent, windowX: Float, windowY: Float) {
         val firstIndex = 0
         val secondIndex = event.actionIndex
         firstPointerId = event.getPointerId(firstIndex)
         secondPointerId = event.getPointerId(secondIndex)
         startCenter = _state.value.center
         startRotationDegrees = _state.value.rotationDegrees
-        val first = Offset(event.getX(firstIndex), event.getY(firstIndex))
-        val second = Offset(event.getX(secondIndex), event.getY(secondIndex))
+        val first = point(event, firstIndex, windowX, windowY)
+        val second = point(event, secondIndex, windowX, windowY)
         startCentroid = Offset((first.x + second.x) / 2f, (first.y + second.y) / 2f)
         startVector = second - first
     }
 
-    private fun updateGesture(event: MotionEvent) {
+    private fun updateGesture(event: MotionEvent, windowX: Float, windowY: Float) {
         val firstIndex = event.findPointerIndex(firstPointerId)
         if (firstIndex < 0) return
 
         val secondIndex = event.findPointerIndex(secondPointerId)
         if (secondPointerId != -1 && secondIndex >= 0) {
-            val first = Offset(event.getX(firstIndex), event.getY(firstIndex))
-            val second = Offset(event.getX(secondIndex), event.getY(secondIndex))
+            val first = point(event, firstIndex, windowX, windowY)
+            val second = point(event, secondIndex, windowX, windowY)
             val centroid = Offset((first.x + second.x) / 2f, (first.y + second.y) / 2f)
             val transform = transformRulerGesture(
                 startCenter = startCenter,
@@ -221,12 +229,12 @@ class PhysicalRulerController(
                 rotationDegrees = transform.rotationDegrees,
             )
         } else {
-            val pointer = Offset(event.getX(firstIndex), event.getY(firstIndex))
+            val pointer = point(event, firstIndex, windowX, windowY)
             _state.value = _state.value.copy(center = startCenter + (pointer - startPointer))
         }
     }
 
-    private fun switchToRemainingPointer(event: MotionEvent) {
+    private fun switchToRemainingPointer(event: MotionEvent, windowX: Float, windowY: Float) {
         val liftedId = event.getPointerId(event.actionIndex)
         if (liftedId != firstPointerId && liftedId != secondPointerId) return
 
@@ -237,8 +245,11 @@ class PhysicalRulerController(
         secondPointerId = -1
         startCenter = _state.value.center
         startRotationDegrees = _state.value.rotationDegrees
-        startPointer = Offset(event.getX(remainingIndex), event.getY(remainingIndex))
+        startPointer = point(event, remainingIndex, windowX, windowY)
     }
+
+    private fun point(event: MotionEvent, index: Int, windowX: Float, windowY: Float) =
+        Offset(event.getX(index) + windowX, event.getY(index) + windowY)
 
     private fun resetGesture() {
         firstPointerId = -1

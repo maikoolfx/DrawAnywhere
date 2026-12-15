@@ -40,6 +40,7 @@ import com.shezik.drawanywhere.view.DismissTargetView
 import com.shezik.drawanywhere.view.ToolbarLifecycleOwner
 import com.shezik.drawanywhere.view.canvas.NativeDrawCanvasView
 import com.shezik.drawanywhere.view.canvas.PhysicalRulerController
+import com.shezik.drawanywhere.view.canvas.PhysicalRulerView
 import com.shezik.drawanywhere.view.canvas.PrecisionRulerController
 import com.shezik.drawanywhere.view.toolbar.DrawToolbar
 import com.shezik.drawanywhere.view.toolbar.PhysicalRulerControls
@@ -66,7 +67,7 @@ class MainService : Service() {
         val precisionState = rulerController.state.value
         val physicalRulerEnabled = physicalRulerController.state.value.enabled
         val effectivePassthrough = when {
-            physicalRulerEnabled -> false
+            physicalRulerEnabled -> true
             precisionState.enabled -> precisionState.phase == com.shezik.drawanywhere.view.canvas.RulerPhase.IDLE
             else -> passthrough
         }
@@ -77,6 +78,8 @@ class MainService : Service() {
     private lateinit var drawController: DrawController
     private lateinit var windowManager: WindowManager
     private lateinit var canvasView: NativeDrawCanvasView
+    private lateinit var physicalRulerView: PhysicalRulerView
+    private lateinit var physicalRulerParams: LayoutParams
     private lateinit var toolbarView: ComposeView
     private lateinit var rulerControlsView: ComposeView
     private lateinit var physicalRulerControlsView: ComposeView
@@ -129,9 +132,14 @@ class MainService : Service() {
             drawController,
             viewModel,
             rulerController,
-            physicalRulerController,
         )
+        canvasView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            physicalRulerController.initialize(canvasView.width, canvasView.height)
+        }
         drawController.onStrokesChanged = { canvasView.invalidate() }
+        physicalRulerView = PhysicalRulerView(this, physicalRulerController).apply {
+            visibility = View.GONE
+        }
 
         val canvasParams = LayoutParams(
             LayoutParams.MATCH_PARENT,
@@ -143,6 +151,18 @@ class MainService : Service() {
             PixelFormat.TRANSLUCENT
         )
         applyCanvasPassthrough(canvasParams, initialUiState.canvasPassthrough)
+        physicalRulerParams = LayoutParams(
+            1,
+            1,
+            LayoutParams.TYPE_APPLICATION_OVERLAY,
+            LayoutParams.FLAG_NOT_FOCUSABLE or
+                    LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+        }
 
         // -------- Setup toolbar (Compose) --------
         toolbarLifecycleOwner.start()
@@ -227,6 +247,7 @@ class MainService : Service() {
         // --------------------------------------------------------------------
 
         windowManager.addView(canvasView, canvasParams)
+        windowManager.addView(physicalRulerView, physicalRulerParams)
         windowManager.addView(toolbarView, toolbarParams)
         windowManager.addView(dismissTargetView, dismissParams)
         windowManager.addView(rulerControlsView, rulerControlsParams)
@@ -256,8 +277,7 @@ class MainService : Service() {
         serviceScope.launch {
             physicalRulerController.state.collect {
                 updateOverlayMode(canvasParams, viewModel.uiState.value.canvasPassthrough)
-                canvasView.invalidate()
-                canvasView.requestLayout()
+                updatePhysicalRulerWindow()
             }
         }
 
@@ -312,6 +332,31 @@ class MainService : Service() {
         if (anyRulerEnabled) dismissTargetView.hide()
     }
 
+    private fun updatePhysicalRulerWindow() {
+        val state = physicalRulerController.state.value
+        if (!state.enabled || !state.initialized) {
+            physicalRulerView.visibility = View.GONE
+            physicalRulerParams.flags = physicalRulerParams.flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            windowManager.updateViewLayout(physicalRulerView, physicalRulerParams)
+            return
+        }
+
+        val frame = physicalRulerController.touchFrame(
+            canvasView.width,
+            canvasView.height,
+            resources.displayMetrics.density,
+        )
+        physicalRulerParams.x = frame.left
+        physicalRulerParams.y = frame.top
+        physicalRulerParams.width = frame.width
+        physicalRulerParams.height = frame.height
+        physicalRulerParams.flags = physicalRulerParams.flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        physicalRulerView.setWindowOrigin(frame.left, frame.top)
+        physicalRulerView.visibility = View.VISIBLE
+        windowManager.updateViewLayout(physicalRulerView, physicalRulerParams)
+        physicalRulerView.invalidate()
+    }
+
     private fun applyToolbarPosition(params: LayoutParams, state: ServiceState) {
         val rounded = state.toolbarPosition.round()
         val (screenWidth, screenHeight) = getUsableScreenSize(windowManager)
@@ -345,6 +390,8 @@ class MainService : Service() {
             windowManager.removeView(rulerControlsView)
         if (::physicalRulerControlsView.isInitialized && physicalRulerControlsView.isAttachedToWindow)
             windowManager.removeView(physicalRulerControlsView)
+        if (::physicalRulerView.isInitialized && physicalRulerView.isAttachedToWindow)
+            windowManager.removeView(physicalRulerView)
         if (::canvasView.isInitialized && canvasView.isAttachedToWindow)
             windowManager.removeView(canvasView)
         if (::dismissTargetView.isInitialized && dismissTargetView.isAttachedToWindow)
