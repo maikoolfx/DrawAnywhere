@@ -11,6 +11,16 @@
     <string name="pen">笔</string>
     <string name="rectangle">矩形</string>
     <string name="ellipse">椭圆</string>
+    <string name="line">直线</string>
+    <string name="triangle">三角形</string>
+    <string name="physical_ruler">30 厘米实体直尺</string>
+    <string name="physical_ruler_calibrate">校准</string>
+    <string name="physical_ruler_calibration_instructions">将 3 厘米预览线与实体尺对齐，调整到长度一致后保存。校准仅保存在此设备上。</string>
+    <string name="physical_ruler_calibration_reference">3 厘米参考线</string>
+    <string name="physical_ruler_save_calibration">保存校准</string>
+    <string name="physical_ruler_exit">关闭实体直尺</string>
+    <string name="physical_ruler_recenter">将实体直尺居中</string>
+    <string name="physical_ruler_calibration_factor">比例：%1$s×</string>
     <string name="stroke_eraser">笔画橡皮</string>
     <string name="pixel_eraser">像素橡皮</string>
     <string name="laser">激光笔</string>

@@ -13,6 +13,7 @@ import com.shezik.drawanywhere.drawing.EdgeHitTester
 import com.shezik.drawanywhere.drawing.FreehandTool
 import com.shezik.drawanywhere.drawing.HitTester
 import com.shezik.drawanywhere.drawing.LaserRenderer
+import com.shezik.drawanywhere.drawing.LineRenderer
 import com.shezik.drawanywhere.drawing.OvalRenderer
 import com.shezik.drawanywhere.drawing.PenRenderer
 import com.shezik.drawanywhere.drawing.PixelEraserTool
@@ -22,6 +23,8 @@ import com.shezik.drawanywhere.drawing.SegmentHitTester
 import com.shezik.drawanywhere.drawing.ShapeTool
 import com.shezik.drawanywhere.drawing.StrokeEraserTool
 import com.shezik.drawanywhere.drawing.StrokeTool
+import com.shezik.drawanywhere.drawing.TriangleHitTester
+import com.shezik.drawanywhere.drawing.TriangleRenderer
 import com.shezik.drawanywhere.drawing.ToolContext
 import com.shezik.drawanywhere.view.toolbar.InkEraser24Px
 
@@ -35,8 +38,10 @@ enum class PenType(
 ) {
     Pen(R.string.pen, Icons.Default.Edit, PenRenderer, SegmentHitTester),
     Laser(R.string.laser, Icons.Default.FlashOn, LaserRenderer, SegmentHitTester, ttlMs = 3_000L),
+    Line(R.string.line, Icons.Default.Remove, LineRenderer, SegmentHitTester),
     Rectangle(R.string.rectangle, Icons.Default.CropSquare, RectRenderer, EdgeHitTester),
     Ellipse(R.string.ellipse, Icons.Default.RadioButtonUnchecked, OvalRenderer, EdgeHitTester),
+    Triangle(R.string.triangle, Icons.Default.ChangeHistory, TriangleRenderer, TriangleHitTester),
     StrokeEraser(R.string.stroke_eraser, InkEraser24Px, PenRenderer, SegmentHitTester, isEraser = true),
     PixelEraser(R.string.pixel_eraser, Icons.Default.BlurOn, PenRenderer, SegmentHitTester, isEraser = true);
 
@@ -44,7 +49,7 @@ enum class PenType(
 
     fun createTool(ctx: ToolContext): StrokeTool = when (this) {
         Pen, Laser -> FreehandTool(ctx)
-        Rectangle, Ellipse -> ShapeTool(ctx)
+        Line, Rectangle, Ellipse, Triangle -> ShapeTool(ctx)
         StrokeEraser -> StrokeEraserTool(ctx)
         PixelEraser -> PixelEraserTool(ctx)
     }

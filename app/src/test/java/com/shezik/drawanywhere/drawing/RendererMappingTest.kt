@@ -32,8 +32,10 @@ class RendererMappingTest {
 
     @Test
     fun shapeTypesUseCorrectRenderers() {
+        assertSame(LineRenderer, PenType.Line.renderer)
         assertSame(RectRenderer, PenType.Rectangle.renderer)
         assertSame(OvalRenderer, PenType.Ellipse.renderer)
+        assertSame(TriangleRenderer, PenType.Triangle.renderer)
     }
 
     @Test
@@ -67,7 +69,7 @@ class RendererMappingTest {
 
     @Test
     fun permanentTypesHaveNullTtl() {
-        val permanent = listOf(PenType.Pen, PenType.Rectangle, PenType.Ellipse,
+        val permanent = listOf(PenType.Pen, PenType.Line, PenType.Rectangle, PenType.Ellipse, PenType.Triangle,
             PenType.StrokeEraser, PenType.PixelEraser)
         for (type in permanent) {
             assertNull("${type.name}.ttlMs should be null", type.ttlMs)
@@ -85,6 +87,25 @@ class RendererMappingTest {
     fun shapeTypesUseEdgeHitTester() {
         assertEquals(EdgeHitTester, PenType.Rectangle.hitTester)
         assertEquals(EdgeHitTester, PenType.Ellipse.hitTester)
+        assertEquals(TriangleHitTester, PenType.Triangle.hitTester)
+        assertEquals(SegmentHitTester, PenType.Line.hitTester)
+    }
+
+    @Test
+    fun triangleHitTesterFindsItsEdgesButNotTheBoundingBoxCorner() {
+        val stroke = com.shezik.drawanywhere.model.Stroke(
+            _points = mutableListOf(
+                androidx.compose.ui.geometry.Offset(0f, 0f),
+                androidx.compose.ui.geometry.Offset(100f, 100f),
+            ),
+            color = androidx.compose.ui.graphics.Color.Red,
+            width = 4f,
+            alpha = 1f,
+            penType = PenType.Triangle,
+        )
+
+        assertTrue(TriangleHitTester.hitTest(stroke, androidx.compose.ui.geometry.Offset(50f, 0f), 1f))
+        assertFalse(TriangleHitTester.hitTest(stroke, androidx.compose.ui.geometry.Offset(0f, 0f), 1f))
     }
 
     @Test

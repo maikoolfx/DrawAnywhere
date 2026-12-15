@@ -1,0 +1,12 @@
+<resources>
+    <string name="line">Línea recta</string>
+    <string name="triangle">Triángulo</string>
+    <string name="physical_ruler">Regla física de 30 cm</string>
+    <string name="physical_ruler_calibrate">Calibrar</string>
+    <string name="physical_ruler_calibration_instructions">Alinea la referencia de 3 cm con una regla real y ajusta hasta que coincidan. Guarda la calibración, que queda en este dispositivo.</string>
+    <string name="physical_ruler_calibration_reference">Referencia de 3 cm</string>
+    <string name="physical_ruler_save_calibration">Guardar calibración</string>
+    <string name="physical_ruler_exit">Cerrar regla física</string>
+    <string name="physical_ruler_recenter">Centrar regla física</string>
+    <string name="physical_ruler_calibration_factor">Escala: %1$s×</string>
+</resources>

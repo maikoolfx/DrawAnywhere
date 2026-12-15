@@ -58,6 +58,33 @@ object OvalRenderer : Renderer {
     }
 }
 
+object LineRenderer : Renderer {
+    override fun render(stroke: Stroke, canvas: Canvas, paint: Paint, now: Long) {
+        val points = stroke.points
+        if (points.size < 2) return
+        canvas.drawLine(points[0].x, points[0].y, points[1].x, points[1].y, paint)
+    }
+}
+
+object TriangleRenderer : Renderer {
+    override fun render(stroke: Stroke, canvas: Canvas, paint: Paint, now: Long) {
+        val points = stroke.points
+        if (points.size < 2) return
+
+        val left = minOf(points[0].x, points[1].x)
+        val top = minOf(points[0].y, points[1].y)
+        val right = maxOf(points[0].x, points[1].x)
+        val bottom = maxOf(points[0].y, points[1].y)
+        val path = Path().apply {
+            moveTo((left + right) / 2f, top)
+            lineTo(right, bottom)
+            lineTo(left, bottom)
+            close()
+        }
+        canvas.drawPath(path, paint)
+    }
+}
+
 object LaserRenderer : Renderer {
     /** Fraction of TTL before fade begins. */
     private const val FADE_START = 0.7f
@@ -108,5 +135,23 @@ object EdgeHitTester : HitTester {
         val left = minOf(p0.x, p1.x); val top = minOf(p0.y, p1.y)
         val right = maxOf(p0.x, p1.x); val bottom = maxOf(p0.y, p1.y)
         return hitTestRectEdge(point, left, top, right, bottom, radius)
+    }
+}
+
+object TriangleHitTester : HitTester {
+    override fun hitTest(stroke: Stroke, point: Offset, radius: Float): Boolean {
+        val points = stroke.points
+        if (points.size < 2) return false
+
+        val left = minOf(points[0].x, points[1].x)
+        val top = minOf(points[0].y, points[1].y)
+        val right = maxOf(points[0].x, points[1].x)
+        val bottom = maxOf(points[0].y, points[1].y)
+        val apex = Offset((left + right) / 2f, top)
+        val bottomLeft = Offset(left, bottom)
+        val bottomRight = Offset(right, bottom)
+        return distancePointToLineSegment(point, apex, bottomRight) <= radius ||
+            distancePointToLineSegment(point, bottomRight, bottomLeft) <= radius ||
+            distancePointToLineSegment(point, bottomLeft, apex) <= radius
     }
 }

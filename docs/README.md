@@ -42,7 +42,9 @@ Since v2.0, AI‑generated content has been introduced. The decision was finally
 
 **Drawing tools**
 - Freehand pen, rectangle, and ellipse
+- Straight line and triangle tools
 - Two-point precision ruler with automatic touch passthrough, fine-adjustment magnifier, and undo for the last line
+- A physical 30 cm ruler with millimeter marks, device-local calibration, and two-finger move/rotate gestures
 - Laser pointer that auto‑fades after 3 seconds
 - Pixel eraser and stylus‑button stroke eraser
 - Undo / redo up to 50 operations
@@ -76,6 +78,7 @@ Since v2.0, AI‑generated content has been introduced. The decision was finally
 - **Drag to close** — drag the toolbar all the way to the screen bottom to close the app.
 - **Quick start** — disable `Open canvas on start` if you prefer the canvas hidden until you need it.
 - **Precision ruler** — open the ruler from the toolbar. Tap its floating button, place P1 and P2 in separate touches, and the confirmed line remains visible while touches pass through to the app below. Drag while placing a point for fine adjustment; tap the floating button to cancel an unfinished line, use Undo for the last confirmed line, or long-press the button to exit ruler mode.
+- **Physical ruler** — open the 30 cm ruler from the toolbar, align its 3 cm preview with a real ruler and adjust the slider to calibrate. Drag with one finger to move it or use two fingers to move and rotate it; only touches on the ruler are intercepted.
 
 This app is in its early stage, feel free to open an issue if you encounter problems!
 

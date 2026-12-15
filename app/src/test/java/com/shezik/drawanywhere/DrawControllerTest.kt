@@ -296,6 +296,30 @@ class DrawControllerTest {
     }
 
     @Test
+    fun lineKeepsItsDirectionAndCanBeUndone() = runTest {
+        val c = DrawController(PenConfig(penType = PenType.Line, width = 5f))
+        c.createStroke(Offset(100f, 100f))
+        c.updateLatestStroke(Offset(20f, 40f))
+        c.finishStroke()
+
+        assertEquals(Offset(100f, 100f), c.strokeList.single().points[0])
+        assertEquals(Offset(20f, 40f), c.strokeList.single().points[1])
+        assertTrue(c.canUndo.first())
+    }
+
+    @Test
+    fun triangleFinishNormalizesItsBounds() {
+        val c = DrawController(PenConfig(penType = PenType.Triangle, width = 5f))
+        c.createStroke(Offset(100f, 100f))
+        c.updateLatestStroke(Offset(20f, 40f))
+        c.finishStroke()
+
+        assertEquals(Offset(20f, 40f), c.strokeList.single().points[0])
+        assertEquals(Offset(100f, 100f), c.strokeList.single().points[1])
+        assertEquals(PenType.Triangle, c.strokeList.single().penType)
+    }
+
+    @Test
     fun multipleRedoPreservesStack() = runTest {
         val c = newController()
         // Create 3 strokes

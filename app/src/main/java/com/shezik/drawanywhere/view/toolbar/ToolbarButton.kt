@@ -81,6 +81,8 @@ internal fun createAllToolbarButtons(
     onQuitApplication: () -> Unit,
     rulerEnabled: Boolean,
     onToggleRuler: () -> Unit,
+    physicalRulerEnabled: Boolean,
+    onTogglePhysicalRuler: () -> Unit,
 ): List<ToolbarButton> = listOf(
     ToolbarButton(
         id = "visibility",
@@ -94,6 +96,13 @@ internal fun createAllToolbarButtons(
         color = if (rulerEnabled) MaterialTheme.colorScheme.primary else null,
         contentDescription = stringResource(R.string.precision_ruler),
         onClick = onToggleRuler
+    ),
+    ToolbarButton(
+        id = "physical_ruler",
+        icon = Icons.Default.SquareFoot,
+        color = if (physicalRulerEnabled) MaterialTheme.colorScheme.primary else null,
+        contentDescription = stringResource(R.string.physical_ruler),
+        onClick = onTogglePhysicalRuler
     ),
     ToolbarButton(
         id = "undo",

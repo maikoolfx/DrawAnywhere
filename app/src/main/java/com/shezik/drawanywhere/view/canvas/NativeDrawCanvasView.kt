@@ -19,8 +19,10 @@ package com.shezik.drawanywhere.view.canvas
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import com.shezik.drawanywhere.DrawController
@@ -35,6 +37,8 @@ class NativeDrawCanvasView(
     private val drawController: DrawController,
     private val viewModel: DrawViewModel,
     private val rulerController: PrecisionRulerController = PrecisionRulerController(),
+    private val physicalRulerController: PhysicalRulerController =
+        PhysicalRulerController(context.resources.displayMetrics.xdpi),
 ) : View(context) {
 
     companion object {
@@ -71,6 +75,11 @@ class NativeDrawCanvasView(
     )
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (physicalRulerController.handleTouchEvent(event)) {
+            invalidate()
+            requestLayout()
+            return true
+        }
         if (rulerController.handleTouchEvent(event, context.resources.displayMetrics.density)) {
             invalidate()
             return true
@@ -149,6 +158,47 @@ class NativeDrawCanvasView(
         isAntiAlias = true
     }
 
+    private val physicalRulerBodyPaint = Paint().apply {
+        color = 0xE8_E9D4A2.toInt()
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+
+    private val physicalRulerBorderPaint = Paint().apply {
+        color = 0xFF_463E2A.toInt()
+        style = Paint.Style.STROKE
+        isAntiAlias = true
+    }
+
+    private val physicalRulerTickPaint = Paint().apply {
+        color = 0xFF_29271F.toInt()
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.SQUARE
+        isAntiAlias = true
+    }
+
+    private val physicalRulerLabelPaint = Paint().apply {
+        color = 0xFF_29271F.toInt()
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
+        isAntiAlias = true
+    }
+
+    private val touchableInsetsListener = ViewTreeObserver.OnComputeInternalInsetsListener { info ->
+        if (physicalRulerController.state.value.enabled) {
+            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION)
+            info.touchableRegion.set(
+                physicalRulerController.touchableRegion(
+                    width,
+                    height,
+                    context.resources.displayMetrics.density,
+                )
+            )
+        } else {
+            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
@@ -166,6 +216,7 @@ class NativeDrawCanvasView(
         canvas.restore()
 
         drawPrecisionRuler(canvas)
+        drawPhysicalRuler(canvas)
 
         // ── Hover size preview (screen space, constant border) ────
         touchHandler.hoverState?.let { state ->
@@ -231,6 +282,53 @@ class NativeDrawCanvasView(
         if (drawController.strokeList.any { it.penType.isEphemeral }) {
             postInvalidateDelayed(FRAME_INTERVAL_MS)
         }
+    }
+
+    private fun drawPhysicalRuler(canvas: Canvas) {
+        val state = physicalRulerController.state.value
+        if (!state.enabled || !state.initialized) return
+
+        val density = context.resources.displayMetrics.density
+        val pixelsPerCm = physicalRulerController.pixelsPerCm
+        val halfLength = pixelsPerCm * PhysicalRulerController.LENGTH_CM / 2f
+        val halfHeight = 28f * density
+        physicalRulerBorderPaint.strokeWidth = 1f * density
+        physicalRulerTickPaint.strokeWidth = 1f * density
+        physicalRulerLabelPaint.textSize = 11f * density
+
+        canvas.save()
+        canvas.translate(state.center.x, state.center.y)
+        canvas.rotate(state.rotationDegrees)
+
+        val rulerRect = RectF(-halfLength, -halfHeight, halfLength, halfHeight)
+        canvas.drawRoundRect(rulerRect, 5f * density, 5f * density, physicalRulerBodyPaint)
+        canvas.drawRoundRect(rulerRect, 5f * density, 5f * density, physicalRulerBorderPaint)
+
+        val millimeterStep = pixelsPerCm / 10f
+        for (millimeter in 0..300) {
+            val x = -halfLength + millimeter * millimeterStep
+            val tickLength = when {
+                millimeter % 10 == 0 -> 20f * density
+                millimeter % 5 == 0 -> 14f * density
+                else -> 8f * density
+            }
+            canvas.drawLine(
+                x,
+                -halfHeight + 3f * density,
+                x,
+                -halfHeight + (3f * density) + tickLength,
+                physicalRulerTickPaint,
+            )
+            if (millimeter % 10 == 0) {
+                canvas.drawText(
+                    (millimeter / 10).toString(),
+                    x,
+                    halfHeight - 7f * density,
+                    physicalRulerLabelPaint,
+                )
+            }
+        }
+        canvas.restore()
     }
 
     private fun drawPrecisionRuler(canvas: Canvas) {
@@ -311,6 +409,7 @@ class NativeDrawCanvasView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        viewTreeObserver.addOnComputeInternalInsetsListener(touchableInsetsListener)
         viewportScope = CoroutineScope(Dispatchers.Main).apply {
             launch { viewModel.viewport.collect { invalidate() } }
             launch { viewModel.lockMode.collect { invalidate() } }
@@ -319,8 +418,16 @@ class NativeDrawCanvasView(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        if (viewTreeObserver.isAlive) {
+            viewTreeObserver.removeOnComputeInternalInsetsListener(touchableInsetsListener)
+        }
         viewportScope?.cancel()
         removeCallbacks(null)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        physicalRulerController.initialize(w, h)
     }
 
 }

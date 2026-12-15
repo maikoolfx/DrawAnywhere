@@ -10,6 +10,16 @@
     <string name="pen">Pen</string>
     <string name="rectangle">Rectangle</string>
     <string name="ellipse">Ellipse</string>
+    <string name="line">Straight line</string>
+    <string name="triangle">Triangle</string>
+    <string name="physical_ruler">30 cm physical ruler</string>
+    <string name="physical_ruler_calibrate">Calibrate</string>
+    <string name="physical_ruler_calibration_instructions">Align the 3 cm preview with a real ruler, adjust until the lengths match, then save. This calibration stays on this device.</string>
+    <string name="physical_ruler_calibration_reference">3 cm reference</string>
+    <string name="physical_ruler_save_calibration">Save calibration</string>
+    <string name="physical_ruler_exit">Close physical ruler</string>
+    <string name="physical_ruler_recenter">Center physical ruler</string>
+    <string name="physical_ruler_calibration_factor">Scale: %1$s×</string>
     <string name="stroke_eraser">Stroke Eraser</string>
     <string name="pixel_eraser">Pixel Eraser</string>
     <string name="laser">Laser</string>
