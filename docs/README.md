@@ -42,6 +42,7 @@ Since v2.0, AI‑generated content has been introduced. The decision was finally
 
 **Drawing tools**
 - Freehand pen, rectangle, and ellipse
+- Two-point precision ruler with automatic touch passthrough, fine-adjustment magnifier, and undo for the last line
 - Laser pointer that auto‑fades after 3 seconds
 - Pixel eraser and stylus‑button stroke eraser
 - Undo / redo up to 50 operations
@@ -74,6 +75,7 @@ Since v2.0, AI‑generated content has been introduced. The decision was finally
 - **Clear and passthrough** — turn on `Clear canvas on hide` in Settings to wipe the canvas when you hide it (passthrough is also disabled automatically). Three‑finger double‑tap toggles passthrough on the fly.
 - **Drag to close** — drag the toolbar all the way to the screen bottom to close the app.
 - **Quick start** — disable `Open canvas on start` if you prefer the canvas hidden until you need it.
+- **Precision ruler** — open the ruler from the toolbar. Tap its floating button, place P1 and P2 in separate touches, and the confirmed line remains visible while touches pass through to the app below. Drag while placing a point for fine adjustment; tap the floating button to cancel an unfinished line, use Undo for the last confirmed line, or long-press the button to exit ruler mode.
 
 This app is in its early stage, feel free to open an issue if you encounter problems!
 

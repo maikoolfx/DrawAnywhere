@@ -34,6 +34,7 @@ class NativeDrawCanvasView(
     context: Context,
     private val drawController: DrawController,
     private val viewModel: DrawViewModel,
+    private val rulerController: PrecisionRulerController = PrecisionRulerController(),
 ) : View(context) {
 
     companion object {
@@ -69,8 +70,13 @@ class NativeDrawCanvasView(
         fingerDrawingEnabled = { viewModel.uiState.value.fingerDrawingEnabled },
     )
 
-    override fun onTouchEvent(event: MotionEvent): Boolean =
-        touchHandler.handleEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (rulerController.handleTouchEvent(event, context.resources.displayMetrics.density)) {
+            invalidate()
+            return true
+        }
+        return touchHandler.handleEvent(event)
+    }
 
     // ── Hover (stylus/mouse size preview) ──────────────────────
 
@@ -111,6 +117,38 @@ class NativeDrawCanvasView(
         isAntiAlias = true
     }
 
+    private val rulerLinePaint = Paint().apply {
+        color = 0xFF80F4FF.toInt()
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        isAntiAlias = true
+    }
+
+    private val rulerShadowPaint = Paint().apply {
+        color = 0xA0000000.toInt()
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        isAntiAlias = true
+    }
+
+    private val rulerNodePaint = Paint().apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+
+    private val magnifierBackgroundPaint = Paint().apply {
+        color = 0xE61A252B.toInt()
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+
+    private val magnifierBorderPaint = Paint().apply {
+        color = 0xFF80F4FF.toInt()
+        style = Paint.Style.STROKE
+        isAntiAlias = true
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
@@ -126,6 +164,8 @@ class NativeDrawCanvasView(
             stroke.render(canvas, pathPaint)
         }
         canvas.restore()
+
+        drawPrecisionRuler(canvas)
 
         // ── Hover size preview (screen space, constant border) ────
         touchHandler.hoverState?.let { state ->
@@ -191,6 +231,78 @@ class NativeDrawCanvasView(
         if (drawController.strokeList.any { it.penType.isEphemeral }) {
             postInvalidateDelayed(FRAME_INTERVAL_MS)
         }
+    }
+
+    private fun drawPrecisionRuler(canvas: Canvas) {
+        val state = rulerController.state.value
+        if (!state.enabled) return
+
+        val density = context.resources.displayMetrics.density
+        rulerLinePaint.strokeWidth = 1.5f * density
+        rulerShadowPaint.strokeWidth = 3.5f * density
+        magnifierBorderPaint.strokeWidth = 1.5f * density
+
+        state.lines.forEach { drawRulerLine(canvas, it.start, it.end, density, alpha = 1f) }
+        when (state.phase) {
+            RulerPhase.SETTING_P1 -> state.previewPoint?.let {
+                canvas.drawCircle(it.x, it.y, 3f * density, rulerNodePaint)
+            }
+            RulerPhase.SETTING_P2 -> {
+                val start = state.point1
+                val end = state.previewPoint
+                if (start != null && end != null) drawRulerLine(canvas, start, end, density, alpha = 0.9f)
+            }
+            RulerPhase.IDLE -> Unit
+        }
+
+        state.magnifierCenter?.let { center ->
+            val radius = 44f * density
+            canvas.drawCircle(center.x, center.y, radius, magnifierBackgroundPaint)
+            canvas.drawCircle(center.x, center.y, radius, magnifierBorderPaint)
+            canvas.drawLine(center.x - 12f * density, center.y, center.x + 12f * density, center.y, rulerLinePaint)
+            canvas.drawLine(center.x, center.y - 12f * density, center.x, center.y + 12f * density, rulerLinePaint)
+            canvas.drawCircle(center.x, center.y, 2f * density, rulerNodePaint)
+        }
+    }
+
+    private fun drawRulerLine(
+        canvas: Canvas,
+        start: Offset,
+        end: Offset,
+        density: Float,
+        alpha: Float,
+    ) {
+        val colorAlpha = (255 * alpha).toInt().coerceIn(0, 255)
+        rulerLinePaint.alpha = colorAlpha
+        rulerShadowPaint.alpha = (colorAlpha * 0.55f).toInt()
+        rulerNodePaint.alpha = colorAlpha
+
+        canvas.drawLine(start.x, start.y, end.x, end.y, rulerShadowPaint)
+        canvas.drawLine(start.x, start.y, end.x, end.y, rulerLinePaint)
+        val nodeRadius = 3f * density
+        canvas.drawCircle(start.x, start.y, nodeRadius, rulerNodePaint)
+        canvas.drawCircle(end.x, end.y, nodeRadius, rulerNodePaint)
+
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val length = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (length > 0f) {
+            val midpointX = (start.x + end.x) / 2f
+            val midpointY = (start.y + end.y) / 2f
+            val halfTick = 4f * density
+            val perpendicularX = -dy / length * halfTick
+            val perpendicularY = dx / length * halfTick
+            canvas.drawLine(
+                midpointX - perpendicularX,
+                midpointY - perpendicularY,
+                midpointX + perpendicularX,
+                midpointY + perpendicularY,
+                rulerLinePaint,
+            )
+        }
+        rulerLinePaint.alpha = 255
+        rulerShadowPaint.alpha = 0xA0
+        rulerNodePaint.alpha = 255
     }
 
     // ── Viewport observation (for HUD updates) ────────────────────

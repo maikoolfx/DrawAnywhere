@@ -27,6 +27,9 @@
     <string name="show_canvas">显示画布</string>
     <string name="undo">撤销</string>
     <string name="clear_canvas">清空画布</string>
+    <string name="precision_ruler">精准直尺</string>
+    <string name="precision_ruler_control">精准直尺；点击设置点，长按退出</string>
+    <string name="undo_last_ruler_line">撤销上一条直尺线</string>
     <string name="tool_controls">工具选项</string>
     <string name="color_picker">取色器</string>
     <string name="recent">最近</string>

@@ -25,15 +25,18 @@ import com.shezik.drawanywhere.DrawViewModel
 import com.shezik.drawanywhere.util.scrollFadingEdges
 import com.shezik.drawanywhere.ui.theme.DrawAnywhereTheme
 import com.shezik.drawanywhere.ui.theme.Spacing
+import com.shezik.drawanywhere.view.canvas.PrecisionRulerController
 
 enum class ToolbarOrientation { HORIZONTAL, VERTICAL }
 
 @Composable
 fun DrawToolbar(
     viewModel: DrawViewModel,
+    rulerController: PrecisionRulerController,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val rulerState by rulerController.state.collectAsState()
     val canUndo by viewModel.canUndo.collectAsState()
     val canRedo by viewModel.canRedo.collectAsState()
     val canClearCanvas by viewModel.canClearCanvas.collectAsState()
@@ -65,7 +68,9 @@ fun DrawToolbar(
         onChangeFingerDrawingEnabled = viewModel::setFingerDrawingEnabled,
         onCycleLockMode = viewModel::cycleLockMode,
         lockMode = lockMode,
-        onQuitApplication = viewModel::quitApplication
+        onQuitApplication = viewModel::quitApplication,
+        rulerEnabled = rulerState.enabled,
+        onToggleRuler = { rulerController.setEnabled(!rulerState.enabled) },
     ).associateBy { it.id }
 
     DrawAnywhereTheme {

@@ -26,6 +26,9 @@
     <string name="show_canvas">Show canvas</string>
     <string name="undo">Undo</string>
     <string name="clear_canvas">Clear canvas</string>
+    <string name="precision_ruler">Precision ruler</string>
+    <string name="precision_ruler_control">Precision ruler; tap to set points and long-press to exit</string>
+    <string name="undo_last_ruler_line">Undo last ruler line</string>
     <string name="tool_controls">Tool controls</string>
     <string name="color_picker">Color picker</string>
     <string name="recent">Recent</string>

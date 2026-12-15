@@ -78,13 +78,22 @@ internal fun createAllToolbarButtons(
     onChangeFingerDrawingEnabled: (Boolean) -> Unit,
     onCycleLockMode: () -> Unit,
     lockMode: LockMode,
-    onQuitApplication: () -> Unit
+    onQuitApplication: () -> Unit,
+    rulerEnabled: Boolean,
+    onToggleRuler: () -> Unit,
 ): List<ToolbarButton> = listOf(
     ToolbarButton(
         id = "visibility",
         icon = if (uiState.canvasVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
         contentDescription = if (uiState.canvasVisible) stringResource(R.string.hide_canvas) else stringResource(R.string.show_canvas),
         onClick = onCanvasVisibilityToggle
+    ),
+    ToolbarButton(
+        id = "precision_ruler",
+        icon = Icons.Default.Straighten,
+        color = if (rulerEnabled) MaterialTheme.colorScheme.primary else null,
+        contentDescription = stringResource(R.string.precision_ruler),
+        onClick = onToggleRuler
     ),
     ToolbarButton(
         id = "undo",

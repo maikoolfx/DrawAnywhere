@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.shezik.drawanywhere.model.PenConfig
+import com.shezik.drawanywhere.view.canvas.PrecisionRulerController
 import com.shezik.drawanywhere.view.toolbar.DrawToolbar
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,7 @@ class ToolbarGestureTest {
             initialServiceState = ServiceState(),
             stopService = {}
         )
-        composeRule.setContent { DrawToolbar(viewModel = vm) }
+        composeRule.setContent { DrawToolbar(viewModel = vm, rulerController = PrecisionRulerController()) }
 
         val initialPos = vm.serviceState.value.toolbarPosition
 
@@ -56,7 +57,7 @@ class ToolbarGestureTest {
             initialServiceState = ServiceState(),
             stopService = {}
         )
-        composeRule.setContent { DrawToolbar(viewModel = vm) }
+        composeRule.setContent { DrawToolbar(viewModel = vm, rulerController = PrecisionRulerController()) }
         // Basic smoke test: toolbar renders without exception
     }
 }

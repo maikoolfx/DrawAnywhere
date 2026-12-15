@@ -39,7 +39,9 @@ import androidx.core.app.ServiceCompat
 import com.shezik.drawanywhere.view.DismissTargetView
 import com.shezik.drawanywhere.view.ToolbarLifecycleOwner
 import com.shezik.drawanywhere.view.canvas.NativeDrawCanvasView
+import com.shezik.drawanywhere.view.canvas.PrecisionRulerController
 import com.shezik.drawanywhere.view.toolbar.DrawToolbar
+import com.shezik.drawanywhere.view.toolbar.PrecisionRulerControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,14 +57,22 @@ class MainService : Service() {
             private set
     }
 
+    private fun applyCanvasInputMode(params: LayoutParams, passthrough: Boolean) {
+        val state = rulerController.state.value
+        val rulerPassthrough = state.enabled && state.phase == com.shezik.drawanywhere.view.canvas.RulerPhase.IDLE
+        applyCanvasPassthrough(params, if (state.enabled) rulerPassthrough else passthrough)
+    }
+
     private val toolbarLifecycleOwner = ToolbarLifecycleOwner()
     private lateinit var drawController: DrawController
     private lateinit var windowManager: WindowManager
     private lateinit var canvasView: NativeDrawCanvasView
     private lateinit var toolbarView: ComposeView
+    private lateinit var rulerControlsView: ComposeView
     private lateinit var dismissTargetView: DismissTargetView
     private lateinit var preferencesManager: PreferencesManager
     private lateinit var viewModel: DrawViewModel
+    private val rulerController = PrecisionRulerController()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     override fun onCreate() {
@@ -90,7 +100,7 @@ class MainService : Service() {
         )
 
         // -------- Setup native canvas --------
-        canvasView = NativeDrawCanvasView(this, drawController, viewModel)
+        canvasView = NativeDrawCanvasView(this, drawController, viewModel, rulerController)
         drawController.onStrokesChanged = { canvasView.invalidate() }
 
         val canvasParams = LayoutParams(
@@ -107,9 +117,15 @@ class MainService : Service() {
         // -------- Setup toolbar (Compose) --------
         toolbarLifecycleOwner.start()
         toolbarView = ComposeView(this).apply {
-            setContent { DrawToolbar(viewModel = viewModel) }
+            setContent { DrawToolbar(viewModel = viewModel, rulerController = rulerController) }
         }
         toolbarLifecycleOwner.attachTo(toolbarView)
+
+        rulerControlsView = ComposeView(this).apply {
+            setContent { PrecisionRulerControls(controller = rulerController) }
+            visibility = View.GONE
+        }
+        toolbarLifecycleOwner.attachTo(rulerControlsView)
 
         val toolbarParams = LayoutParams(
             LayoutParams.WRAP_CONTENT,
@@ -123,6 +139,20 @@ class MainService : Service() {
 
         applyToolbarPosition(toolbarParams, initialServiceState)
         // ---------------------------------------
+
+        val rulerControlsParams = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.TYPE_APPLICATION_OVERLAY,
+            LayoutParams.FLAG_NOT_FOCUSABLE or
+                    LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = (16 * resources.displayMetrics.density).toInt()
+            y = (64 * resources.displayMetrics.density).toInt()
+        }
 
         // -------- Setup dismiss target (shown when dragging toolbar) --------
         dismissTargetView = DismissTargetView(this)
@@ -144,6 +174,7 @@ class MainService : Service() {
         windowManager.addView(canvasView, canvasParams)
         windowManager.addView(toolbarView, toolbarParams)
         windowManager.addView(dismissTargetView, dismissParams)
+        windowManager.addView(rulerControlsView, rulerControlsParams)
 
         // Defer toolbar position validation until layout is complete
         toolbarView.post {
@@ -154,9 +185,24 @@ class MainService : Service() {
         // Observe UI state changes
         serviceScope.launch {
             viewModel.uiState.collect { state ->
-                applyCanvasPassthrough(canvasParams, state.canvasPassthrough)
+                applyCanvasInputMode(canvasParams, state.canvasPassthrough)
                 windowManager.updateViewLayout(canvasView, canvasParams)
-                canvasView.visibility = if (state.canvasVisible) View.VISIBLE else View.GONE
+                canvasView.visibility = if (state.canvasVisible || rulerController.state.value.enabled) View.VISIBLE else View.GONE
+            }
+        }
+
+        serviceScope.launch {
+            rulerController.state.collect { state ->
+                val passthrough = if (state.enabled) state.phase == com.shezik.drawanywhere.view.canvas.RulerPhase.IDLE
+                else viewModel.uiState.value.canvasPassthrough
+                applyCanvasPassthrough(canvasParams, passthrough)
+                windowManager.updateViewLayout(canvasView, canvasParams)
+                canvasView.visibility = if (viewModel.uiState.value.canvasVisible || state.enabled) View.VISIBLE else View.GONE
+
+                rulerControlsView.visibility = if (state.enabled) View.VISIBLE else View.GONE
+                toolbarView.visibility = if (state.enabled) View.GONE else View.VISIBLE
+                if (state.enabled) dismissTargetView.hide()
+                canvasView.invalidate()
             }
         }
 
@@ -226,6 +272,8 @@ class MainService : Service() {
         serviceScope.cancel()
         if (::toolbarView.isInitialized && toolbarView.isAttachedToWindow)
             windowManager.removeView(toolbarView)
+        if (::rulerControlsView.isInitialized && rulerControlsView.isAttachedToWindow)
+            windowManager.removeView(rulerControlsView)
         if (::canvasView.isInitialized && canvasView.isAttachedToWindow)
             windowManager.removeView(canvasView)
         if (::dismissTargetView.isInitialized && dismissTargetView.isAttachedToWindow)
